@@ -931,7 +931,23 @@ function doGet() { return ContentService.createTextOutput("Server Google Sheets 
     console.log("Gagal memuat data siswa dari Sheet:", e);
   }
 }
-
+async function loadRekapFromGoogleSheet() {
+  if (!state.webhookUrl) return;
+  try {
+    const res = await fetch(`${state.webhookUrl}?action=getRekap`);
+    const json = await res.json();
+    if (json.status === "success" && Array.isArray(json.rekap)) {
+      state.rekap = json.rekap;
+      saveAll();
+      if (!document.getElementById("page-rekap").classList.contains("hidden")) {
+        renderRekapTable();
+      }
+      renderAdminStats();
+    }
+  } catch (e) {
+    console.log("Gagal memuat rekap nilai dari Sheet:", e);
+  }
+}
 window.addEventListener("DOMContentLoaded", () => {
   applyBranding();
   const params = new URLSearchParams(window.location.search);
