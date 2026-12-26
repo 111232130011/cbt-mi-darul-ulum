@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Server Ujian Madrasah - MI DARUL ULUM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .bg-pattern {
+      background-color: #f0fdf4;
+      background-image: radial-gradient(#059669 0.55px, transparent 0.55px);
+      background-size: 22px 22px;
+    }
+    .sidebar-item.active {
+      background-color: rgba(255, 255, 255, 0.16);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="bg-pattern text-slate-800 min-h-screen">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-5 py-3 rounded-xl shadow-xl text-white font-medium text-sm transition-all"></div>
+
+  <!-- ========================================================= -->
+  <!-- 1. HALAMAN LOGIN (SISWA & ADMIN)                          -->
+  <!-- ========================================================= -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-emerald-100 overflow-hidden">
+      <div class="bg-gradient-to-br from-emerald-800 via-emerald-700 to-emerald-900 p-7 text-center text-white relative">
+        <div class="w-24 h-24 mx-auto bg-white rounded-full p-1.5 shadow-lg flex items-center justify-center mb-3">
+          <img class="app-logo w-full h-full object-contain rounded-full" src="LOGO MI.jpeg" alt="Logo MI Darul Ulum"
+               onerror="this.onerror=null;this.src=defaultLogoSvg;">
+        </div>
+        <h1 class="app-school-name text-xl font-extrabold tracking-wide uppercase">MI DARUL ULUM</h1>
+        <p class="text-amber-300 text-xs font-semibold tracking-wider mt-1 uppercase">Server Ujian Madrasah (CBT)</p>
+        <div id="lockedMapelBadge" class="hidden mt-3 inline-block bg-amber-400/20 border border-amber-300/60 text-amber-200 text-xs px-3 py-1 rounded-full font-semibold"></div>
+      </div>
+
+      <div class="p-6">
+        <div class="flex bg-slate-100 p-1 rounded-xl mb-5">
+          <button type="button" id="tabSiswa" onclick="switchLoginTab('siswa')" class="flex-1 py-2 text-sm font-bold rounded-lg bg-white text-emerald-800 shadow-sm transition">Login Siswa</button>
+          <button type="button" id="tabAdmin" onclick="switchLoginTab('admin')" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 transition">Login Admin</button>
+        </div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Username</label>
+            <input type="text" id="loginUsername" required placeholder="Masukkan username"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Password</label>
+            <input type="password" id="loginPassword" required placeholder="Masukkan password"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none text-sm">
+          </div>
+          <button type="submit" class="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-md transition">
+            Masuk ke Server Ujian
+          </button>
+        </form>
+        <p id="loginHint" class="text-center text-xs text-slate-400 mt-4">Demo siswa: <b>ahmad01</b> / <b>12345</b></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. PORTAL SISWA (PILIH MAPEL & UJIAN)                     -->
+  <!-- ========================================================= -->
+  <div id="studentView" class="hidden min-h-screen flex flex-col">
+    <header class="bg-emerald-800 text-white px-5 py-3 shadow-md flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img class="app-logo w-10 h-10 bg-white rounded-full p-0.5 object-contain" src="LOGO MI.jpeg" alt="Logo"
+             onerror="this.onerror=null;this.src=defaultLogoSvg;">
+        <div>
+          <h2 class="app-school-name font-bold text-sm leading-tight">MI DARUL ULUM</h2>
+          <p class="text-[11px] text-amber-300" id="studentHeaderInfo">Peserta Ujian</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <img id="studentAvatar" class="w-9 h-9 rounded-full object-cover border-2 border-amber-300 bg-white" src="" alt="Foto">
+        <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Keluar</button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 md:p-6">
+      <!-- Pilih Mapel -->
+      <div id="studentMapelList">
+        <h3 class="text-lg font-extrabold text-emerald-900 mb-1">Pilih Mata Pelajaran Ujian</h3>
+        <p class="text-xs text-slate-500 mb-4">Klik mata pelajaran di bawah untuk mulai mengerjakan soal.</p>
+        <div id="mapelCards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Area Mengerjakan Ujian -->
+      <div id="examArea" class="hidden bg-white rounded-2xl shadow-lg border border-emerald-100 p-5 md:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-5">
+          <div>
+            <span class="text-xs font-bold text-emerald-700 uppercase" id="examMapelTitle">Mata Pelajaran</span>
+            <h4 class="text-base font-extrabold text-slate-800" id="examProgressText">Soal 1 dari 5</h4>
+          </div>
+          <button onclick="exitExamToList()" class="text-xs text-slate-500 hover:text-red-600 font-semibold">← Kembali</button>
+        </div>
+
+        <div id="examQuestionImageWrap" class="hidden mb-4">
+          <img id="examQuestionImage" src="" alt="Media Soal" class="max-h-64 rounded-xl border border-slate-200 mx-auto object-contain">
+        </div>
+
+        <p id="examQuestionText" class="text-base md:text-lg font-semibold text-slate-800 mb-5"></p>
+        <div id="examOptions" class="space-y-3 mb-6"></div>
+
+        <div class="flex justify-between items-center pt-4 border-t border-slate-100">
+          <button id="btnPrevQ" onclick="changeQuestion(-1)" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm rounded-xl">Sebelumnya</button>
+          <button id="btnNextQ" onclick="changeQuestion(1)" class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm rounded-xl">Selanjutnya</button>
+          <button id="btnSubmitExam" onclick="submitExam()" class="hidden px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm rounded-xl shadow">Selesai & Kirim Nilai</button>
+        </div>
+      </div>
+
+      <!-- Hasil Ujian -->
+      <div id="examResultArea" class="hidden bg-white rounded-2xl shadow-lg border border-emerald-100 p-8 text-center">
+        <div class="w-20 h-20 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-3xl font-extrabold mb-3">✓</div>
+        <h3 class="text-xl font-extrabold text-emerald-900">Ujian Selesai!</h3>
+        <p class="text-sm text-slate-500 mb-5">Jawaban Anda telah direkam dan dikirim ke server madrasah.</p>
+        <div class="inline-flex gap-6 bg-emerald-50 border border-emerald-100 rounded-2xl px-8 py-4 mb-6">
+          <div><div class="text-xs text-slate-500">Benar</div><div id="resBenar" class="text-2xl font-extrabold text-emerald-700">0</div></div>
+          <div><div class="text-xs text-slate-500">Salah</div><div id="resSalah" class="text-2xl font-extrabold text-red-600">0</div></div>
+          <div><div class="text-xs text-slate-500">Nilai Akhir</div><div id="resNilai" class="text-2xl font-extrabold text-amber-600">0</div></div>
+        </div>
+        <div>
+          <button onclick="exitExamToList()" class="px-6 py-2.5 bg-emerald-700 text-white font-bold rounded-xl text-sm">Kembali ke Daftar Ujian</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. PANEL ADMIN                                            -->
+  <!-- ========================================================= -->
+  <div id="adminView" class="hidden min-h-screen flex flex-col md:flex-row">
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 bg-emerald-900 text-white flex flex-col shrink-0">
+      <div class="p-5 flex items-center gap-3 border-b border-emerald-800">
+        <img class="app-logo w-11 h-11 bg-white rounded-full p-0.5 object-contain" src="LOGO MI.jpeg" alt="Logo"
+             onerror="this.onerror=null;this.src=defaultLogoSvg;">
+        <div class="min-w-0">
+          <h2 class="app-school-name font-extrabold text-sm truncate">MI DARUL ULUM</h2>
+          <p class="text-[11px] text-amber-300 font-medium">Panel Admin Server</p>
+        </div>
+      </div>
+      <nav class="p-3 space-y-1 flex-1 text-sm">
+        <button onclick="showAdminPage('dashboard')" id="nav-dashboard" class="sidebar-item active w-full text-left px-4 py-2.5 rounded-xl transition">📊 Dashboard</button>
+        <button onclick="showAdminPage('siswa')" id="nav-siswa" class="sidebar-item w-full text-left px-4 py-2.5 rounded-xl transition">👥 Data Siswa</button>
+        <button onclick="showAdminPage('soal')" id="nav-soal" class="sidebar-item w-full text-left px-4 py-2.5 rounded-xl transition">📚 Bank Soal</button>
+        <button onclick="showAdminPage('share')" id="nav-share" class="sidebar-item w-full text-left px-4 py-2.5 rounded-xl transition">🔗 Bagikan Link Ujian</button>
+        <button onclick="showAdminPage('rekap')" id="nav-rekap" class="sidebar-item w-full text-left px-4 py-2.5 rounded-xl transition">📋 Rekap Hasil Ujian</button>
+        <button onclick="showAdminPage('settings')" id="nav-settings" class="sidebar-item w-full text-left px-4 py-2.5 rounded-xl transition">⚙️ Pengaturan Server</button>
+      </nav>
+      <div class="p-3 border-t border-emerald-800">
+        <button onclick="logout()" class="w-full py-2 bg-red-600 hover:bg-red-700 rounded-xl text-sm font-bold">Keluar Admin</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-white border-b border-emerald-100 px-6 py-4 flex items-center justify-between">
+        <h1 id="adminPageTitle" class="text-lg font-extrabold text-emerald-900">Dashboard</h1>
+        <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">● Server Aktif</span>
+      </header>
+
+      <main class="p-4 md:p-6 space-y-6 flex-1 overflow-x-auto">
+
+        <!-- DASHBOARD -->
+        <section id="page-dashboard" class="admin-page space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100">
+              <div class="text-xs text-slate-500 font-semibold">Total Siswa</div>
+              <div id="statSiswa" class="text-3xl font-extrabold text-emerald-800 mt-1">0</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100">
+              <div class="text-xs text-slate-500 font-semibold">Mata Pelajaran</div>
+              <div id="statMapel" class="text-3xl font-extrabold text-amber-600 mt-1">0</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100">
+              <div class="text-xs text-slate-500 font-semibold">Total Soal</div>
+              <div id="statSoal" class="text-3xl font-extrabold text-blue-700 mt-1">0</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100">
+              <div class="text-xs text-slate-500 font-semibold">Hasil Ujian Masuk</div>
+              <div id="statRekap" class="text-3xl font-extrabold text-purple-700 mt-1">0</div>
+            </div>
+          </div>
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <h3 class="font-extrabold text-emerald-900 mb-2">Selamat Datang di Server Ujian Madrasah</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Kelola peserta ujian, bank soal bermedia gambar, tautan ujian khusus per mata pelajaran (Link, WhatsApp, dan QR Code), serta integrasi otomatis dengan Google Sheets melalui menu di samping kiri.
+            </p>
+          </div>
+        </section>
+
+        <!-- DATA SISWA -->
+        <section id="page-siswa" class="admin-page hidden space-y-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <h3 class="font-extrabold text-emerald-900 mb-4">Tambah / Edit Data Siswa Manual</h3>
+            <form id="siswaForm" onsubmit="saveSiswa(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <input type="hidden" id="editSiswaIdx" value="-1">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Nama Lengkap *</label>
+                <input type="text" id="siswaNama" required placeholder="Contoh: Ahmad Fauzi" class="w-full px-3 py-2 border rounded-xl text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Kelas *</label>
+                <input type="text" id="siswaKelas" required placeholder="Contoh: VI-A" class="w-full px-3 py-2 border rounded-xl text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Username *</label>
+                <input type="text" id="siswaUser" required placeholder="Contoh: ahmad01" class="w-full px-3 py-2 border rounded-xl text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Password *</label>
+                <input type="text" id="siswaPass" required placeholder="Contoh: 12345" class="w-full px-3 py-2 border rounded-xl text-sm">
+              </div>
+              <div class="md:col-span-2 flex flex-wrap items-center gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <img id="previewSiswaFoto" src="" class="w-12 h-12 rounded-full object-cover bg-emerald-100 border" onerror="this.style.visibility='hidden'">
+                <div class="flex-1">
+                  <label class="block text-xs font-bold text-slate-600 mb-1">Upload Foto Siswa (JPG/PNG - Opsional)</label>
+                  <input type="file" id="siswaFotoInput" accept="image/*" onchange="previewFoto(event)" class="text-xs">
+                </div>
+                <button type="button" onclick="resetSiswaForm()" class="px-4 py-2 bg-slate-200 rounded-xl text-xs font-bold">Batal</button>
+                <button type="submit" class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-sm font-bold">💾 Simpan Siswa</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h3 class="font-extrabold text-emerald-900">Upload CSV Siswa</h3>
+              <button onclick="downloadCsvTemplate()" class="px-4 py-1.5 bg-amber-100 text-amber-800 font-bold text-xs rounded-lg">⬇ Download Template CSV</button>
+            </div>
+            <label class="block border-2 border-dashed border-amber-300 bg-amber-50/40 rounded-xl p-5 text-center cursor-pointer hover:bg-amber-50">
+              <span class="text-sm font-bold text-slate-700">Klik di sini untuk memilih file CSV siswa</span>
+              <span class="block text-xs text-slate-400 mt-1">Format kolom: nama,kelas,username,password</span>
+              <input type="file" accept=".csv" onchange="importCsvSiswa(event)" class="hidden">
+            </label>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h3 class="font-extrabold text-emerald-900">Daftar Siswa Terdaftar</h3>
+              <div class="flex items-center gap-2">
+                <span id="badgeCountSiswa" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">0 Siswa</span>
+                <button id="btnSyncAll" onclick="syncAllSiswaToSheet()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow">
+                  🔄 Sync Semua Siswa ke Google Sheets
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b">
+                  <tr>
+                    <th class="p-3">Foto</th>
+                    <th class="p-3">Nama Lengkap</th>
+                    <th class="p-3">Kelas</th>
+                    <th class="p-3">Username</th>
+                    <th class="p-3">Password</th>
+                    <th class="p-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tableSiswaBody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- BANK SOAL -->
+        <section id="page-soal" class="admin-page hidden space-y-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <h3 class="font-extrabold text-emerald-900 mb-3">Kelola Mata Pelajaran</h3>
+            <div class="flex flex-wrap gap-2 mb-4">
+              <input type="text" id="newMapelName" placeholder="Nama mata pelajaran baru (mis: Matematika)" class="flex-1 min-w-[200px] px-3 py-2 border rounded-xl text-sm">
+              <button onclick="addMapel()" class="px-5 py-2 bg-emerald-700 text-white font-bold rounded-xl text-sm">+ Tambah Mapel</button>
+            </div>
+            <div id="mapelChips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <h3 class="font-extrabold text-emerald-900 mb-4">Tambah / Edit Soal</h3>
+            <form id="soalForm" onsubmit="saveSoal(event)" class="space-y-4">
+              <input type="hidden" id="editSoalIdx" value="-1">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">Mata Pelajaran *</label>
+                  <select id="soalMapel" required class="w-full px-3 py-2 border rounded-xl text-sm"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">Media Gambar (Upload / URL Opsional)</label>
+                  <input type="file" id="soalGambarFile" accept="image/*" onchange="handleSoalImageFile(event)" class="text-xs w-full">
+                  <input type="hidden" id="soalGambarBase64">
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Pertanyaan *</label>
+                <textarea id="soalTeks" rows="3" required placeholder="Tulis pertanyaan di sini..." class="w-full px-3 py-2 border rounded-xl text-sm"></textarea>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input type="text" id="opsiA" required placeholder="Pilihan A" class="px-3 py-2 border rounded-xl text-sm">
+                <input type="text" id="opsiB" required placeholder="Pilihan B" class="px-3 py-2 border rounded-xl text-sm">
+                <input type="text" id="opsiC" required placeholder="Pilihan C" class="px-3 py-2 border rounded-xl text-sm">
+                <input type="text" id="opsiD" required placeholder="Pilihan D" class="px-3 py-2 border rounded-xl text-sm">
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <label class="text-xs font-bold text-slate-600 mr-2">Kunci Jawaban:</label>
+                  <select id="soalKunci" class="px-3 py-2 border rounded-xl text-sm font-bold">
+                    <option value="0">A</option>
+                    <option value="1">B</option>
+                    <option value="2">C</option>
+                    <option value="3">D</option>
+                  </select>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" onclick="resetSoalForm()" class="px-4 py-2 bg-slate-200 rounded-xl text-xs font-bold">Batal</button>
+                  <button type="submit" class="px-5 py-2 bg-emerald-700 text-white rounded-xl text-sm font-bold">💾 Simpan Soal</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <h3 class="font-extrabold text-emerald-900 mb-3">Daftar Soal</h3>
+            <div id="soalListAdmin" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- BAGIKAN LINK UJIAN (AUTO BASE URL + PILIH MAPEL) -->
+        <section id="page-share" class="admin-page hidden">
+          <div class="max-w-2xl mx-auto bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-emerald-100 text-center space-y-5">
+            <div>
+              <h3 class="text-xl font-extrabold text-emerald-900">Bagikan Link Ujian Siswa</h3>
+              <p class="text-xs text-slate-500 mt-1">Base URL terisi otomatis mengikuti alamat website saat ini. Pilih mata pelajaran agar siswa langsung diarahkan ke soal tersebut.</p>
+            </div>
+
+            <div class="text-left space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Base URL Server Ujian (Otomatis)</label>
+                <input type="text" id="baseUrlInput" oninput="updateShareLink()" class="w-full px-3 py-2 border rounded-xl text-sm bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Mata Pelajaran</label>
+                <select id="shareMapelSelect" onchange="updateShareLink()" class="w-full px-3 py-2.5 border border-emerald-300 rounded-xl text-sm font-semibold text-emerald-900 bg-emerald-50/40"></select>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <input type="text" id="shareLinkOutput" readonly class="flex-1 px-3 py-2.5 border rounded-xl text-xs md:text-sm bg-slate-50 font-mono">
+              <button onclick="copyShareLink()" class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-sm shrink-0">📋 Salin</button>
+            </div>
+
+            <a id="waShareBtn" href="#" target="_blank" class="block w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl shadow text-sm">
+              💬 Bagikan ke WhatsApp
+            </a>
+
+            <div class="pt-4 border-t border-slate-100">
+              <img id="shareQrImg" src="" alt="QR Code Ujian" class="w-52 h-52 mx-auto rounded-2xl border-4 border-emerald-50 shadow-sm p-2 bg-white">
+              <button onclick="downloadQrCode()" class="mt-4 px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs">⬇ Unduh QR Code (PNG)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- REKAP HASIL UJIAN -->
+        <section id="page-rekap" class="admin-page hidden space-y-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h3 class="font-extrabold text-emerald-900">Rekap Hasil Ujian</h3>
+              <button onclick="toggleAppsScriptGuide()" class="px-4 py-1.5 bg-blue-600 text-white text-xs font-bold rounded-lg">📘 Kode Apps Script v2</button>
+            </div>
+            <div id="appsScriptGuide" class="hidden mb-4 bg-slate-900 text-emerald-200 p-4 rounded-xl text-xs overflow-x-auto">
+<pre id="appsScriptCodeText">function doPost(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var data = JSON.parse(e.postData.contents);
+    if (data.type === "siswa") {
+      var s = ss.getSheetByName("Data_Siswa") || ss.insertSheet("Data_Siswa");
+      if (s.getLastRow() === 0) s.appendRow(["Waktu Input", "Username", "Password", "Nama Lengkap", "Kelas"]);
+      s.appendRow([new Date().toLocaleString("id-ID"), "'" + (data.username || ""), data.password || "", data.nama || "", data.kelas || ""]);
+      return ContentService.createTextOutput(JSON.stringify({status:"success"})).setMimeType(ContentService.MimeType.JSON);
+    }
+    var n = ss.getSheetByName("Rekap_Nilai") || ss.insertSheet("Rekap_Nilai");
+    if (n.getLastRow() === 0) n.appendRow(["Waktu Submit", "Username", "Nama Siswa", "Kelas", "Mata Pelajaran", "Benar", "Salah", "Nilai"]);
+    n.appendRow([data.timestamp || new Date().toLocaleString("id-ID"), "'" + (data.username || ""), data.nama || "-", data.kelas || "-", data.mapel || "-", data.benar || 0, data.salah || 0, data.nilai || 0]);
+    return ContentService.createTextOutput(JSON.stringify({status:"success"})).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({status:"error", message:err.toString()})).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+function doGet() { return ContentService.createTextOutput("Server Google Sheets Ujian MI Darul Ulum Aktif!"); }</pre>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b">
+                  <tr>
+                    <th class="p-3">Waktu</th>
+                    <th class="p-3">Nama Siswa</th>
+                    <th class="p-3">Kelas</th>
+                    <th class="p-3">Mapel</th>
+                    <th class="p-3">Benar/Salah</th>
+                    <th class="p-3">Nilai</th>
+                  </tr>
+                </thead>
+                <tbody id="tableRekapBody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PENGATURAN SERVER -->
+        <section id="page-settings" class="admin-page hidden">
+          <div class="max-w-xl bg-white p-6 rounded-2xl shadow-sm border border-emerald-100 space-y-5">
+            <h3 class="font-extrabold text-emerald-900">Pengaturan Server & Integrasi</h3>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Nama Sekolah (Tampil di Halaman Login Siswa)</label>
+              <input type="text" id="settingSchoolName" class="w-full px-3 py-2 border rounded-xl text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">URL Webhook Google Sheets (berakhiran /exec)</label>
+              <input type="text" id="settingWebhookUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border rounded-xl text-sm font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Ganti Logo Madrasah (Opsional)</label>
+              <input type="file" accept="image/*" onchange="changeLogoFile(event)" class="text-xs">
+            </div>
+            <button onclick="saveSettings()" class="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-sm">💾 Simpan Pengaturan</button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const defaultLogoSvg = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#065f46" stroke="#f59e0b" stroke-width="5"/><path d="M50 22 C36 34 32 48 32 62 H68 C68 48 64 34 50 22 Z" fill="#ffffff"/><rect x="44" y="50" width="12" height="12" rx="6" fill="#065f46"/><text x="50" y="80" text-anchor="middle" fill="#fcd34d" font-size="11" font-family="sans-serif" font-weight="bold">MI DU</text></svg>`
+    );
+
+    const DEFAULT_GITHUB_URL = "https://111232130011.github.io/ujian-mi-darul-ulum/";
+
+    let state = {
+      schoolName: localStorage.getItem("cbt_school") || "MI DARUL ULUM",
+      logo: localStorage.getItem("cbt_logo") || "LOGO MI.jpeg",
+      webhookUrl: localStorage.getItem("cbt_webhook") || "",
+      baseUrl: localStorage.getItem("server_base_url") || "",
+      siswa: JSON.parse(localStorage.getItem("cbt_siswa") || "null") || [
+        { nama: "Ahmad Fauzi", kelas: "VI-A", username: "ahmad01", password: "12345", foto: "" },
+        { nama: "Siti Aminah", kelas: "VI-A", username: "siti02", password: "12345", foto: "" }
+      ],
+      mapel: JSON.parse(localStorage.getItem("cbt_mapel") || "null") || ["Matematika", "IPA"],
+      soal: JSON.parse(localStorage.getItem("cbt_soal") || "null") || [
+        { mapel: "Matematika", teks: "Hasil dari 12 × 5 adalah...", opsi: ["50", "55", "60", "65"], kunci: 2, gambar: "" },
+        { mapel: "IPA", teks: "Bagian tumbuhan yang berfungsi menyerap air dari tanah adalah...", opsi: ["Daun", "Batang", "Akar", "Bunga"], kunci: 2, gambar: "" }
+      ],
+      rekap: JSON.parse(localStorage.getItem("cbt_rekap") || "[]")
+    };
+
+    let loginRole = "siswa";
+    let currentStudent = null;
+    let currentExam = { mapel: "", list: [], idx: 0, answers: [] };
+    let tempSiswaFoto = "";
+
+    function saveAll() {
+      localStorage.setItem("cbt_school", state.schoolName);
+      localStorage.setItem("cbt_logo", state.logo);
+      localStorage.setItem("cbt_webhook", state.webhookUrl);
+      localStorage.setItem("cbt_siswa", JSON.stringify(state.siswa));
+      localStorage.setItem("cbt_mapel", JSON.stringify(state.mapel));
+      localStorage.setItem("cbt_soal", JSON.stringify(state.soal));
+      localStorage.setItem("cbt_rekap", JSON.stringify(state.rekap));
+    }
+
+    function showToast(msg, ok = true) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-xl text-white font-medium text-sm ${ok ? "bg-emerald-700" : "bg-red-600"}`;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 3200);
+    }
+
+    function applyBranding() {
+      document.querySelectorAll(".app-school-name").forEach(el => el.textContent = state.schoolName);
+      document.querySelectorAll(".app-logo").forEach(img => { img.src = state.logo || "LOGO MI.jpeg"; });
+    }
+
+    function getAutoBaseUrl() {
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        return window.location.origin + window.location.pathname;
+      }
+      return localStorage.getItem("server_base_url") || DEFAULT_GITHUB_URL;
+    }
+
+    function switchLoginTab(role) {
+      loginRole = role;
+      document.getElementById("tabSiswa").className = role === "siswa" ? "flex-1 py-2 text-sm font-bold rounded-lg bg-white text-emerald-800 shadow-sm" : "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500";
+      document.getElementById("tabAdmin").className = role === "admin" ? "flex-1 py-2 text-sm font-bold rounded-lg bg-white text-emerald-800 shadow-sm" : "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500";
+      document.getElementById("loginHint").innerHTML = role === "siswa" ? "Demo siswa: <b>ahmad01</b> / <b>12345</b>" : "Default admin: <b>admin</b> / <b>admin</b>";
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById("loginUsername").value.trim();
+      const p = document.getElementById("loginPassword").value.trim();
+      if (loginRole === "admin") {
+        if (u === "admin" && p === "admin") {
+          document.getElementById("loginView").classList.add("hidden");
+          document.getElementById("adminView").classList.remove("hidden");
+          showAdminPage("dashboard");
+        } else { showToast("Username atau password admin salah!", false); }
+      } else {
+        const found = state.siswa.find(s => s.username === u && s.password === p);
+        if (!found) return showToast("Username atau password siswa tidak ditemukan!", false);
+        currentStudent = found;
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("studentView").classList.remove("hidden");
+        document.getElementById("studentHeaderInfo").textContent = `${found.nama} (${found.kelas})`;
+        document.getElementById("studentAvatar").src = found.foto || defaultLogoSvg;
+        const lockedMapel = sessionStorage.getItem("selected_mapel");
+        if (lockedMapel && state.mapel.includes(lockedMapel)) {
+          startExam(lockedMapel);
+        } else {
+          renderStudentMapelList();
+        }
+      }
+    }
+
+    function logout() {
+      currentStudent = null;
+      document.getElementById("adminView").classList.add("hidden");
+      document.getElementById("studentView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("loginForm").reset();
+    }
+
+    /* ---------------- PORTAL SISWA ---------------- */
+    function renderStudentMapelList() {
+      document.getElementById("studentMapelList").classList.remove("hidden");
+      document.getElementById("examArea").classList.add("hidden");
+      document.getElementById("examResultArea").classList.add("hidden");
+      const wrap = document.getElementById("mapelCards");
+      wrap.innerHTML = state.mapel.map(m => {
+        const count = state.soal.filter(q => q.mapel === m).length;
+        return `<div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100 flex items-center justify-between">
+          <div><h4 class="font-extrabold text-emerald-900">${m}</h4><p class="text-xs text-slate-500">${count} Soal</p></div>
+          <button onclick="startExam('${m.replace(/'/g, "\\'")}')" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl">Mulai</button>
+        </div>`;
+      }).join("");
+    }
+
+    function startExam(mapel) {
+      const list = state.soal.filter(q => q.mapel === mapel);
+      if (!list.length) return showToast(`Belum ada soal untuk ${mapel}!`, false);
+      currentExam = { mapel, list, idx: 0, answers: new Array(list.length).fill(null) };
+      document.getElementById("studentMapelList").classList.add("hidden");
+      document.getElementById("examResultArea").classList.add("hidden");
+      document.getElementById("examArea").classList.remove("hidden");
+      renderCurrentQuestion();
+    }
+
+    function renderCurrentQuestion() {
+      const q = currentExam.list[currentExam.idx];
+      document.getElementById("examMapelTitle").textContent = currentExam.mapel;
+      document.getElementById("examProgressText").textContent = `Soal ${currentExam.idx + 1} dari ${currentExam.list.length}`;
+      document.getElementById("examQuestionText").textContent = q.teks;
+      const imgWrap = document.getElementById("examQuestionImageWrap");
+      if (q.gambar) {
+        document.getElementById("examQuestionImage").src = q.gambar;
+        imgWrap.classList.remove("hidden");
+      } else { imgWrap.classList.add("hidden"); }
+
+      const labels = ["A", "B", "C", "D"];
+      document.getElementById("examOptions").innerHTML = q.opsi.map((op, i) => {
+        const selected = currentExam.answers[currentExam.idx] === i;
+        return `<button onclick="selectAnswer(${i})" class="w-full text-left p-3.5 rounded-xl border-2 transition text-sm font-medium ${selected ? "border-emerald-600 bg-emerald-50 text-emerald-900 font-bold" : "border-slate-200 hover:border-emerald-300"}">
+          <span class="inline-block w-7 font-extrabold">${labels[i]}.</span> ${op}
+        </button>`;
+      }).join("");
+
+      document.getElementById("btnPrevQ").classList.toggle("invisible", currentExam.idx === 0);
+      const isLast = currentExam.idx === currentExam.list.length - 1;
+      document.getElementById("btnNextQ").classList.toggle("hidden", isLast);
+      document.getElementById("btnSubmitExam").classList.toggle("hidden", !isLast);
+    }
+
+    function selectAnswer(i) { currentExam.answers[currentExam.idx] = i; renderCurrentQuestion(); }
+    function changeQuestion(step) { currentExam.idx += step; renderCurrentQuestion(); }
+    function exitExamToList() { sessionStorage.removeItem("selected_mapel"); renderStudentMapelList(); }
+
+    async function submitExam() {
+      let benar = 0;
+      currentExam.list.forEach((q, i) => { if (currentExam.answers[i] === q.kunci) benar++; });
+      const salah = currentExam.list.length - benar;
+      const nilai = Math.round((benar / currentExam.list.length) * 100);
+      const record = {
+        type: "nilai",
+        timestamp: new Date().toLocaleString("id-ID"),
+        username: currentStudent.username,
+        nama: currentStudent.nama,
+        kelas: currentStudent.kelas,
+        mapel: currentExam.mapel,
+        benar, salah, nilai
+      };
+      state.rekap.unshift(record);
+      saveAll();
+      if (state.webhookUrl) {
+        fetch(state.webhookUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(record) }).catch(() => {});
+      }
+      document.getElementById("resBenar").textContent = benar;
+      document.getElementById("resSalah").textContent = salah;
+      document.getElementById("resNilai").textContent = nilai;
+      document.getElementById("examArea").classList.add("hidden");
+      document.getElementById("examResultArea").classList.remove("hidden");
+    }
+
+    /* ---------------- ADMIN NAV ---------------- */
+    function showAdminPage(page) {
+      document.querySelectorAll(".admin-page").forEach(el => el.classList.add("hidden"));
+      document.querySelectorAll(".sidebar-item").forEach(el => el.classList.remove("active"));
+      document.getElementById("page-" + page).classList.remove("hidden");
+      document.getElementById("nav-" + page).classList.add("active");
+      const titles = { dashboard: "Dashboard", siswa: "Data Siswa", soal: "Bank Soal", share: "Bagikan Link Ujian", rekap: "Rekap Hasil Ujian", settings: "Pengaturan Server" };
+      document.getElementById("adminPageTitle").textContent = titles[page];
+      renderAdminStats();
+      if (page === "siswa") renderSiswaTable();
+      if (page === "soal") renderBankSoal();
+      if (page === "share") initSharePage();
+      if (page === "rekap") renderRekapTable();
+      if (page === "settings") {
+        document.getElementById("settingSchoolName").value = state.schoolName;
+        document.getElementById("settingWebhookUrl").value = state.webhookUrl;
+      }
+    }
+
+    function renderAdminStats() {
+      document.getElementById("statSiswa").textContent = state.siswa.length;
+      document.getElementById("statMapel").textContent = state.mapel.length;
+      document.getElementById("statSoal").textContent = state.soal.length;
+      document.getElementById("statRekap").textContent = state.rekap.length;
+    }
+
+    /* ---------------- DATA SISWA ---------------- */
+    function previewFoto(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        tempSiswaFoto = r.result;
+        const img = document.getElementById("previewSiswaFoto");
+        img.src = r.result;
+        img.style.visibility = "visible";
+      };
+      r.readAsDataURL(file);
+    }
+
+    function saveSiswa(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById("editSiswaIdx").value);
+      const data = {
+        nama: document.getElementById("siswaNama").value.trim(),
+        kelas: document.getElementById("siswaKelas").value.trim(),
+        username: document.getElementById("siswaUser").value.trim().replace(/[\uFEFF\uFFFD]/g, ""),
+        password: document.getElementById("siswaPass").value.trim(),
+        foto: tempSiswaFoto || (idx >= 0 ? state.siswa[idx].foto : "")
+      };
+      if (idx >= 0) { state.siswa[idx] = data; } else { state.siswa.push(data); }
+      saveAll();
+      if (state.webhookUrl && idx < 0) {
+        fetch(state.webhookUrl, {
+          method: "POST", mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ type: "siswa", ...data })
+        }).catch(() => {});
+      }
+      resetSiswaForm();
+      renderSiswaTable();
+      renderAdminStats();
+      showToast("Data siswa berhasil disimpan!");
+    }
+
+    function resetSiswaForm() {
+      document.getElementById("siswaForm").reset();
+      document.getElementById("editSiswaIdx").value = "-1";
+      tempSiswaFoto = "";
+      document.getElementById("previewSiswaFoto").style.visibility = "hidden";
+    }
+
+    function editSiswa(i) {
+      const s = state.siswa[i];
+      document.getElementById("editSiswaIdx").value = i;
+      document.getElementById("siswaNama").value = s.nama;
+      document.getElementById("siswaKelas").value = s.kelas;
+      document.getElementById("siswaUser").value = s.username;
+      document.getElementById("siswaPass").value = s.password;
+      tempSiswaFoto = s.foto || "";
+      if (s.foto) {
+        const img = document.getElementById("previewSiswaFoto");
+        img.src = s.foto;
+        img.style.visibility = "visible";
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function deleteSiswa(i) {
+      if (!confirm("Hapus data siswa ini?")) return;
+      state.siswa.splice(i, 1);
+      saveAll(); renderSiswaTable(); renderAdminStats();
+    }
+
+    function renderSiswaTable() {
+      document.getElementById("badgeCountSiswa").textContent = `${state.siswa.length} Siswa`;
+      document.getElementById("tableSiswaBody").innerHTML = state.siswa.map((s, i) => `
+        <tr>
+          <td class="p-3">${s.foto ? `<img src="${s.foto}" class="w-9 h-9 rounded-full object-cover">` : `<div class="w-9 h-9 rounded-full bg-emerald-800 text-white flex items-center justify-center font-bold text-xs">${s.nama.slice(0,2).toUpperCase()}</div>`}</td>
+          <td class="p-3 font-bold">${s.nama}</td>
+          <td class="p-3"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold">${s.kelas}</span></td>
+          <td class="p-3 font-mono text-emerald-700">${s.username}</td>
+          <td class="p-3 font-mono text-slate-500">${s.password}</td>
+          <td class="p-3 text-right space-x-1">
+            <button onclick="editSiswa(${i})" class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg text-xs font-bold">Edit</button>
+            <button onclick="deleteSiswa(${i})" class="px-2.5 py-1 bg-red-100 text-red-700 rounded-lg text-xs font-bold">Hapus</button>
+          </td>
+        </tr>`).join("");
+    }
+
+    function downloadCsvTemplate() {
+      const csv = "nama,kelas,username,password\nBudi Santoso,VI-A,budi01,12345\n";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "template_siswa_mi_darul_ulum.csv";
+      a.click();
+    }
+
+    function importCsvSiswa(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const clean = r.result.replace(/[\uFEFF\uFFFD]/g, "");
+        const lines = clean.split(/\r?\n/).filter(l => l.trim());
+        let added = 0;
+        lines.forEach((line, idx) => {
+          if (idx === 0 && line.toLowerCase().includes("username")) return;
+          const cols = line.split(/[,;]/).map(c => c.trim().replace(/^"|"$/g, ""));
+          if (cols.length >= 4 && cols[2]) {
+            state.siswa.push({ nama: cols[0], kelas: cols[1], username: cols[2], password: cols[3], foto: "" });
+            added++;
+          }
+        });
+        saveAll(); renderSiswaTable(); renderAdminStats();
+        showToast(`Berhasil import ${added} siswa dari CSV!`);
+      };
+      r.readAsText(file, "UTF-8");
+    }
+
+    async function syncAllSiswaToSheet() {
+      if (!state.webhookUrl) return showToast("Isi URL Webhook Google Sheets dulu di menu Pengaturan Server!", false);
+      const btn = document.getElementById("btnSyncAll");
+      btn.disabled = true;
+      for (let i = 0; i < state.siswa.length; i++) {
+        btn.textContent = `Mengirim ${i + 1}/${state.siswa.length}...`;
+        const s = state.siswa[i];
+        await fetch(state.webhookUrl, {
+          method: "POST", mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ type: "siswa", nama: s.nama, kelas: s.kelas, username: s.username, password: s.password })
+        }).catch(() => {});
+      }
+      btn.disabled = false;
+      btn.textContent = "🔄 Sync Semua Siswa ke Google Sheets";
+      showToast(`Selesai mengirim ${state.siswa.length} siswa ke Google Sheets!`);
+    }
+
+    /* ---------------- BANK SOAL ---------------- */
+    function renderBankSoal() {
+      document.getElementById("mapelChips").innerHTML = state.mapel.map((m, i) => `
+        <span class="inline-flex items-center gap-2 bg-emerald-100 text-emerald-900 text-xs font-bold px-3 py-1.5 rounded-full">
+          ${m} <button onclick="deleteMapel(${i})" class="text-red-600 hover:text-red-800">×</button>
+        </span>`).join("");
+      document.getElementById("soalMapel").innerHTML = state.mapel.map(m => `<option value="${m}">${m}</option>`).join("");
+      document.getElementById("soalListAdmin").innerHTML = state.soal.map((q, i) => `
+        <div class="p-4 border rounded-xl bg-slate-50 flex justify-between gap-3 items-start">
+          <div>
+            <span class="text-[11px] font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded">${q.mapel}</span>
+            <p class="font-semibold text-sm mt-1">${q.teks}</p>
+            ${q.gambar ? `<img src="${q.gambar}" class="mt-2 h-20 rounded border">` : ""}
+          </div>
+          <div class="flex gap-1 shrink-0">
+            <button onclick="editSoal(${i})" class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded text-xs font-bold">Edit</button>
+            <button onclick="deleteSoal(${i})" class="px-2.5 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">Hapus</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function addMapel() {
+      const name = document.getElementById("newMapelName").value.trim();
+      if (!name || state.mapel.includes(name)) return;
+      state.mapel.push(name);
+      document.getElementById("newMapelName").value = "";
+      saveAll(); renderBankSoal(); renderAdminStats();
+    }
+    function deleteMapel(i) {
+      if (!confirm("Hapus mata pelajaran ini?")) return;
+      state.mapel.splice(i, 1); saveAll(); renderBankSoal(); renderAdminStats();
+    }
+    function handleSoalImageFile(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => document.getElementById("soalGambarBase64").value = r.result;
+      r.readAsDataURL(f);
+    }
+    function saveSoal(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById("editSoalIdx").value);
+      const q = {
+        mapel: document.getElementById("soalMapel").value,
+        teks: document.getElementById("soalTeks").value.trim(),
+        opsi: [document.getElementById("opsiA").value, document.getElementById("opsiB").value, document.getElementById("opsiC").value, document.getElementById("opsiD").value],
+        kunci: parseInt(document.getElementById("soalKunci").value),
+        gambar: document.getElementById("soalGambarBase64").value || (idx >= 0 ? state.soal[idx].gambar : "")
+      };
+      if (idx >= 0) state.soal[idx] = q; else state.soal.push(q);
+      saveAll(); resetSoalForm(); renderBankSoal(); renderAdminStats();
+      showToast("Soal berhasil disimpan!");
+    }
+    function editSoal(i) {
+      const q = state.soal[i];
+      document.getElementById("editSoalIdx").value = i;
+      document.getElementById("soalMapel").value = q.mapel;
+      document.getElementById("soalTeks").value = q.teks;
+      document.getElementById("opsiA").value = q.opsi[0];
+      document.getElementById("opsiB").value = q.opsi[1];
+      document.getElementById("opsiC").value = q.opsi[2];
+      document.getElementById("opsiD").value = q.opsi[3];
+      document.getElementById("soalKunci").value = q.kunci;
+      document.getElementById("soalGambarBase64").value = q.gambar || "";
+    }
+    function deleteSoal(i) {
+      if (!confirm("Hapus soal ini?")) return;
+      state.soal.splice(i, 1); saveAll(); renderBankSoal(); renderAdminStats();
+    }
+    function resetSoalForm() {
+      document.getElementById("soalForm").reset();
+      document.getElementById("editSoalIdx").value = "-1";
+      document.getElementById("soalGambarBase64").value = "";
+    }
+
+    /* ---------------- BAGIKAN LINK UJIAN (AUTO BASE URL) ---------------- */
+    function initSharePage() {
+      const baseInput = document.getElementById("baseUrlInput");
+      baseInput.value = getAutoBaseUrl();
+      const sel = document.getElementById("shareMapelSelect");
+      sel.innerHTML = `<option value="">-- Semua Mata Pelajaran (Siswa Pilih Sendiri) --</option>` +
+        state.mapel.map(m => `<option value="${m}">${m}</option>`).join("");
+      updateShareLink();
+    }
+
+    function updateShareLink() {
+      let baseUrl = (document.getElementById("baseUrlInput").value || getAutoBaseUrl()).trim();
+      if (!baseUrl.endsWith("/")) baseUrl += "/";
+      localStorage.setItem("server_base_url", baseUrl);
+
+      const mapel = document.getElementById("shareMapelSelect").value;
+      const finalUrl = mapel ? `${baseUrl}?mapel=${encodeURIComponent(mapel)}` : baseUrl;
+
+      document.getElementById("shareLinkOutput").value = finalUrl;
+      const waText = mapel
+        ? `Assalamu'alaikum, silakan ikuti Ujian Madrasah ${state.schoolName} mata pelajaran *${mapel}* melalui link berikut:\n${finalUrl}`
+        : `Assalamu'alaikum, silakan masuk ke Server Ujian Madrasah ${state.schoolName} melalui link berikut:\n${finalUrl}`;
+      document.getElementById("waShareBtn").href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+      document.getElementById("shareQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(finalUrl)}`;
+    }
+
+    function copyShareLink() {
+      navigator.clipboard.writeText(document.getElementById("shareLinkOutput").value);
+      showToast("Link ujian berhasil disalin!");
+    }
+
+    function downloadQrCode() {
+      const url = document.getElementById("shareQrImg").src;
+      window.open(url, "_blank");
+    }
+
+    /* ---------------- REKAP & PENGATURAN ---------------- */
+    function toggleAppsScriptGuide() {
+      document.getElementById("appsScriptGuide").classList.toggle("hidden");
+    }
+    function renderRekapTable() {
+      document.getElementById("tableRekapBody").innerHTML = state.rekap.map(r => `
+        <tr>
+          <td class="p-3 text-xs">${r.timestamp}</td>
+          <td class="p-3 font-bold">${r.nama}</td>
+          <td class="p-3">${r.kelas}</td>
+          <td class="p-3">${r.mapel}</td>
+          <td class="p-3">${r.benar} / ${r.salah}</td>
+          <td class="p-3 font-extrabold text-emerald-700">${r.nilai}</td>
+        </tr>`).join("") || `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada hasil ujian.</td></tr>`;
+    }
+    function changeLogoFile(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { state.logo = r.result; saveAll(); applyBranding(); showToast("Logo diperbarui!"); };
+      r.readAsDataURL(f);
+    }
+    function saveSettings() {
+      state.schoolName = document.getElementById("settingSchoolName").value.trim() || "MI DARUL ULUM";
+      state.webhookUrl = document.getElementById("settingWebhookUrl").value.trim();
+      saveAll(); applyBranding();
+      showToast("Pengaturan server berhasil disimpan!");
+    }
+
+    /* ---------------- INIT ---------------- */
+    window.addEventListener("DOMContentLoaded", () => {
+      applyBranding();
+      const params = new URLSearchParams(window.location.search);
+      const autoMapel = params.get("mapel");
+      if (autoMapel) {
+        sessionStorage.setItem("selected_mapel", autoMapel);
+        const badge = document.getElementById("lockedMapelBadge");
+        badge.textContent = `Mata Pelajaran: ${autoMapel}`;
+        badge.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
