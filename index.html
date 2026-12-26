@@ -446,7 +446,7 @@ function doGet() { return ContentService.createTextOutput("Server Google Sheets 
     let state = {
       schoolName: localStorage.getItem("cbt_school") || "MI DARUL ULUM",
       logo: localStorage.getItem("cbt_logo") || "LOGO MI.jpeg",
-      webhookUrl: localStorage.getItem("cbt_webhook") || "",
+      webhookUrl: localStorage.getItem("cbt_webhook") || "https://script.google.com/macros/s/AKfycbze66gh9-_T459yerygBoBeSmqY4xi3gxe0b4dwVR6q5x4kPYiGPtwWa5jEJBXiVyCK3w/exec",
       baseUrl: localStorage.getItem("server_base_url") || "",
       siswa: JSON.parse(localStorage.getItem("cbt_siswa") || "null") || [
         { nama: "Ahmad Fauzi", kelas: "VI-A", username: "ahmad01", password: "12345", foto: "" },
@@ -914,17 +914,36 @@ function doGet() { return ContentService.createTextOutput("Server Google Sheets 
     }
 
     /* ---------------- INIT ---------------- */
-    window.addEventListener("DOMContentLoaded", () => {
-      applyBranding();
-      const params = new URLSearchParams(window.location.search);
-      const autoMapel = params.get("mapel");
-      if (autoMapel) {
-        sessionStorage.setItem("selected_mapel", autoMapel);
-        const badge = document.getElementById("lockedMapelBadge");
-        badge.textContent = `Mata Pelajaran: ${autoMapel}`;
-        badge.classList.remove("hidden");
+    async function loadSiswaFromGoogleSheet() {
+  if (!state.webhookUrl) return;
+  try {
+    const res = await fetch(`${state.webhookUrl}?action=getSiswa`);
+    const json = await res.json();
+    if (json.status === "success" && Array.isArray(json.siswa) && json.siswa.length > 0) {
+      state.siswa = json.siswa;
+      saveAll();
+      if (!document.getElementById("page-siswa").classList.contains("hidden")) {
+        renderSiswaTable();
       }
-    });
+      renderAdminStats();
+    }
+  } catch (e) {
+    console.log("Gagal memuat data siswa dari Sheet:", e);
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  applyBranding();
+  const params = new URLSearchParams(window.location.search);
+  const autoMapel = params.get("mapel");
+  if (autoMapel) {
+    sessionStorage.setItem("selected_mapel", autoMapel);
+    const badge = document.getElementById("lockedMapelBadge");
+    badge.textContent = `Mata Pelajaran: ${autoMapel}`;
+    badge.classList.remove("hidden");
+  }
+  loadSiswaFromGoogleSheet();
+});
   </script>
 </body>
 </html>
