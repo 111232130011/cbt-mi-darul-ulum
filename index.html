@@ -465,17 +465,14 @@ function doGet() { return ContentService.createTextOutput("Server Google Sheets 
     let state = {
       schoolName: localStorage.getItem("cbt_school") || "MI DARUL ULUM",
       logo: localStorage.getItem("cbt_logo") || "LOGO MI.jpeg",
-      webhookUrl: localStorage.getItem("cbt_webhook") || "https://script.google.com/macros/s/AKfycbze66gh9-_T459yerygBoBeSmqY4xi3gxe0b4dwVR6q5x4kPYiGPtwWa5jEJBXiVyCK3w/exec",
+      webhookUrl: localStorage.getItem("cbt_webhook") || "https://script.google.com/macros/s/AKfycbwpE_sK8E6hkTTp4elYHbU7Mj_WwSUndyLcJh5VpLxI2Y4PRCXwP8fOtLMWA42ZHzpCVQ/exec",
       baseUrl: localStorage.getItem("server_base_url") || "",
       siswa: JSON.parse(localStorage.getItem("cbt_siswa") || "null") || [
         { nama: "Ahmad Fauzi", kelas: "VI-A", username: "ahmad01", password: "12345", foto: "" },
         { nama: "Siti Aminah", kelas: "VI-A", username: "siti02", password: "12345", foto: "" }
       ],
-      mapel: JSON.parse(localStorage.getItem("cbt_mapel") || "null") || ["Matematika", "IPA"],
-      soal: JSON.parse(localStorage.getItem("cbt_soal") || "null") || [
-        { mapel: "Matematika", teks: "Hasil dari 12 × 5 adalah...", opsi: ["50", "55", "60", "65"], kunci: 2, gambar: "" },
-        { mapel: "IPA", teks: "Bagian tumbuhan yang berfungsi menyerap air dari tanah adalah...", opsi: ["Daun", "Batang", "Akar", "Bunga"], kunci: 2, gambar: "" }
-      ],
+      mapel: JSON.parse(localStorage.getItem("cbt_mapel") || "[]"),
+      soal: JSON.parse(localStorage.getItem("cbt_soal") || "[]"),
       rekap: JSON.parse(localStorage.getItem("cbt_rekap") || "[]")
     };
 
@@ -852,6 +849,28 @@ function doGet() { return ContentService.createTextOutput("Server Google Sheets 
       };
       if (idx >= 0) state.soal[idx] = q; else state.soal.push(q);
       saveAll(); resetSoalForm(); renderBankSoal(); renderAdminStats();
+
+      // Kirim otomatis ke tab Bank_Soal Google Sheets
+      if (state.webhookUrl && idx < 0) {
+        const hurufKunci = ["A", "B", "C", "D"];
+        fetch(state.webhookUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({
+            type: "soal_bulk",
+            soal: [{
+              mapel: q.mapel,
+              pertanyaan: q.teks,
+              opsiA: q.opsi[0] || "",
+              opsiB: q.opsi[1] || "",
+              opsiC: q.opsi[2] || "",
+              opsiD: q.opsi[3] || "",
+              kunci: hurufKunci[q.kunci] || "A"
+            }]
+          })
+        }).catch(() => {});
+      }
       showToast("Soal berhasil disimpan!");
     }
     function editSoal(i) {
