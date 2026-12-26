@@ -913,54 +913,88 @@ function doGet() { return ContentService.createTextOutput("Server Google Sheets 
       showToast("Pengaturan server berhasil disimpan!");
     }
 
-    /* ---------------- INIT ---------------- */
+    /* ---------------- SINKRONISASI GOOGLE SHEETS ---------------- */
     async function loadSiswaFromGoogleSheet() {
-  if (!state.webhookUrl) return;
-  try {
-    const res = await fetch(`${state.webhookUrl}?action=getSiswa`);
-    const json = await res.json();
-    if (json.status === "success" && Array.isArray(json.siswa) && json.siswa.length > 0) {
-      state.siswa = json.siswa;
-      saveAll();
-      if (!document.getElementById("page-siswa").classList.contains("hidden")) {
-        renderSiswaTable();
+      if (!state.webhookUrl) return;
+      try {
+        const res = await fetch(`${state.webhookUrl}?action=getSiswa`);
+        const json = await res.json();
+        if (json.status === "success" && Array.isArray(json.siswa) && json.siswa.length > 0) {
+          state.siswa = json.siswa;
+          saveAll();
+          if (!document.getElementById("page-siswa").classList.contains("hidden")) {
+            renderSiswaTable();
+          }
+          renderAdminStats();
+        }
+      } catch (e) {
+        console.log("Gagal memuat data siswa dari Sheet:", e);
       }
-      renderAdminStats();
     }
-  } catch (e) {
-    console.log("Gagal memuat data siswa dari Sheet:", e);
-  }
-}
-async function loadRekapFromGoogleSheet() {
-  if (!state.webhookUrl) return;
-  try {
-    const res = await fetch(`${state.webhookUrl}?action=getRekap`);
-    const json = await res.json();
-    if (json.status === "success" && Array.isArray(json.rekap)) {
-      state.rekap = json.rekap;
-      saveAll();
-      if (!document.getElementById("page-rekap").classList.contains("hidden")) {
-        renderRekapTable();
+
+    async function loadRekapFromGoogleSheet() {
+      if (!state.webhookUrl) return;
+      try {
+        const res = await fetch(`${state.webhookUrl}?action=getRekap`);
+        const json = await res.json();
+        if (json.status === "success" && Array.isArray(json.rekap)) {
+          state.rekap = json.rekap;
+          saveAll();
+          if (!document.getElementById("page-rekap").classList.contains("hidden")) {
+            renderRekapTable();
+          }
+          renderAdminStats();
+        }
+      } catch (e) {
+        console.log("Gagal memuat rekap nilai dari Sheet:", e);
       }
-      renderAdminStats();
     }
-  } catch (e) {
-    console.log("Gagal memuat rekap nilai dari Sheet:", e);
-  }
-}
-window.addEventListener("DOMContentLoaded", () => {
-  applyBranding();
-  const params = new URLSearchParams(window.location.search);
-  const autoMapel = params.get("mapel");
-  if (autoMapel) {
-    sessionStorage.setItem("selected_mapel", autoMapel);
-    const badge = document.getElementById("lockedMapelBadge");
-    badge.textContent = `Mata Pelajaran: ${autoMapel}`;
-    badge.classList.remove("hidden");
-  }
-  loadSiswaFromGoogleSheet();
-loadRekapFromGoogleSheet();
-});
+
+    async function loadBankSoalFromGoogleSheet() {
+      if (!state.webhookUrl) return;
+      try {
+        const res = await fetch(`${state.webhookUrl}?action=getBankSoal`);
+        const json = await res.json();
+        if (json.status === "success" && Array.isArray(json.soal) && json.soal.length > 0) {
+          const kunciMap = { A: 0, B: 1, C: 2, D: 3 };
+          state.soal = json.soal.map(item => ({
+            mapel: item.mapel,
+            teks: item.pertanyaan,
+            opsi: [item.opsiA, item.opsiB, item.opsiC, item.opsiD],
+            kunci: kunciMap[String(item.kunci).toUpperCase()] ?? 0,
+            gambar: ""
+          }));
+          // Perbarui daftar mapel otomatis dari data Google Sheets
+          const uniqueMapel = [...new Set(state.soal.map(q => q.mapel).filter(Boolean))];
+          if (uniqueMapel.length > 0) {
+            state.mapel = uniqueMapel;
+          }
+          saveAll();
+          if (!document.getElementById("page-soal").classList.contains("hidden")) {
+            renderBankSoal();
+          }
+          renderAdminStats();
+        }
+      } catch (e) {
+        console.log("Gagal memuat bank soal dari Sheet:", e);
+      }
+    }
+
+    /* ---------------- INIT ---------------- */
+    window.addEventListener("DOMContentLoaded", () => {
+      applyBranding();
+      const params = new URLSearchParams(window.location.search);
+      const autoMapel = params.get("mapel");
+      if (autoMapel) {
+        sessionStorage.setItem("selected_mapel", autoMapel);
+        const badge = document.getElementById("lockedMapelBadge");
+        badge.textContent = `Mata Pelajaran: ${autoMapel}`;
+        badge.classList.remove("hidden");
+      }
+      loadSiswaFromGoogleSheet();
+      loadRekapFromGoogleSheet();
+      loadBankSoalFromGoogleSheet();
+    });
   </script>
 </body>
 </html>
